@@ -25,8 +25,8 @@ pfn gen_module_pages(modules, all_modules, output_dir, sidebar_head, registry, s
     let sidebar = sidebar_head ++ DocHtml.sidebar_nav_for(all_modules, name)
     let laws = law_statuses(Parser.file_laws(Parser.info_path(info)), Parser.info_path(info))
     let html = DocHtml.render_module_laws(info, sidebar, registry, source_url, site_base, laws)
-    match File.write(output_dir ++ "/" ++ name ++ ".html", html) do
-      Err(_) -> IO.warn("march_doc: failed to write " ++ name ++ ".html")
+    match Authority.must(File.write(output_dir ++ "/" ++ name ++ ".html", html)) do
+      Err(_) -> Authority.must(IO.warn("march_doc: failed to write " ++ name ++ ".html"))
       Ok(_) -> ()
     end
     gen_module_pages(rest, all_modules, output_dir, sidebar_head, registry, source_url, site_base)
@@ -42,7 +42,7 @@ pfn law_statuses(laws : List(Law), path : String) : List(Law) do
     -- Through `sh` with stderr merged: the rows are printed on stderr, and a
     -- direct Process.run of `march` returned both streams empty here.
     let quoted = "'" ++ String.replace_all(path, "'", "'\\''") ++ "'"
-    match Process.run("sh", ["-c", "march --check --reflect-deps " ++ quoted ++ " 2>&1"]) do
+    match Authority.must(Process.run("sh", ["-c", "march --check --reflect-deps " ++ quoted ++ " 2>&1"])) do
       Ok(r) -> Parser.with_status(laws, Process.stdout(r))
       Err(_) -> laws
     end
@@ -93,18 +93,18 @@ fn generate_try(src_dirs : List(String), output_dir : String, include_private : 
     List.flat_map(src_dirs, Discovery.walk_march_files),
     fn (a, b) -> a < b
   )
-  IO.warn("march_doc: parsing " ++ String.from_int(List.length(all_files)) ++ " source files...")
+  Authority.must(IO.warn("march_doc: parsing " ++ String.from_int(List.length(all_files)) ++ " source files..."))
   let raw_modules = List.filter_map(all_files, fn path -> Parser.parse_file(path, include_private))
   let project_root = project_root_of(src_dirs)
   let modules = List.map(
     List.sort_by(raw_modules, fn (a, b) -> Parser.info_name(a) < Parser.info_name(b)),
     fn m -> relativize_module(project_root, m)
   )
-  IO.warn("march_doc: generating " ++ String.from_int(List.length(modules)) ++ " module pages...")
-  match Dir.mkdir_p(output_dir) do
+  Authority.must(IO.warn("march_doc: generating " ++ String.from_int(List.length(modules)) ++ " module pages..."))
+  match Authority.must(Dir.mkdir_p(output_dir)) do
     Err(_) ->
-      IO.warn("march_doc: cannot create " ++ output_dir)
-      System.exit(1)
+      Authority.must(IO.warn("march_doc: cannot create " ++ output_dir))
+      Authority.must(System.exit(1))
     Ok(_) -> ()
   end
 
@@ -125,13 +125,13 @@ fn generate_try(src_dirs : List(String), output_dir : String, include_private : 
   -- Generate guide pages
   if !List.is_empty(guide_files) do
     let guides_out = output_dir ++ "/guides"
-    match Dir.mkdir_p(guides_out) do Err(_) -> () | Ok(_) -> () end
+    match Authority.must(Dir.mkdir_p(guides_out)) do Err(_) -> () | Ok(_) -> () end
     List.each(guide_files, fn filename ->
       let result = Guides.render_guide(guides_dir, filename, sidebar)
       match result do
       (out_name, html) ->
-        match File.write(guides_out ++ "/" ++ out_name, html) do
-          Err(_) -> IO.warn("march_doc: failed to write guide " ++ out_name)
+        match Authority.must(File.write(guides_out ++ "/" ++ out_name, html)) do
+          Err(_) -> Authority.must(IO.warn("march_doc: failed to write guide " ++ out_name))
           Ok(_) -> ()
         end
       end
@@ -140,15 +140,15 @@ fn generate_try(src_dirs : List(String), output_dir : String, include_private : 
 
   -- Generate index page
   let idx = DocHtml.render_index(modules, sidebar)
-  match File.write(output_dir ++ "/index.html", idx) do
-    Err(_) -> IO.warn("march_doc: failed to write index.html")
+  match Authority.must(File.write(output_dir ++ "/index.html", idx)) do
+    Err(_) -> Authority.must(IO.warn("march_doc: failed to write index.html"))
     Ok(_) -> ()
   end
 
   -- Generate search index
   let search_json = SearchIndex.build(modules)
-  match File.write(output_dir ++ "/search-index.json", search_json) do
-    Err(_) -> IO.warn("march_doc: failed to write search-index.json")
+  match Authority.must(File.write(output_dir ++ "/search-index.json", search_json)) do
+    Err(_) -> Authority.must(IO.warn("march_doc: failed to write search-index.json"))
     Ok(_) -> ()
   end
 
@@ -156,23 +156,23 @@ fn generate_try(src_dirs : List(String), output_dir : String, include_private : 
   let scroll_dir = output_dir ++ "/scroll"
   let scroll_notebooks = List.filter_map(modules, Scroll.render_module)
   if !List.is_empty(scroll_notebooks) do
-    match Dir.mkdir_p(scroll_dir) do Err(_) -> () | Ok(_) -> () end
+    match Authority.must(Dir.mkdir_p(scroll_dir)) do Err(_) -> () | Ok(_) -> () end
     List.each(scroll_notebooks, fn nb ->
       match nb do
       (filename, content) ->
-        match File.write(scroll_dir ++ "/" ++ filename, content) do
-          Err(_) -> IO.warn("march_doc: failed to write " ++ filename)
+        match Authority.must(File.write(scroll_dir ++ "/" ++ filename, content)) do
+          Err(_) -> Authority.must(IO.warn("march_doc: failed to write " ++ filename))
           Ok(_) -> ()
         end
       end
     )
-    IO.puts("march_doc: generated " ++ String.from_int(List.length(scroll_notebooks)) ++
-      " scroll notebooks in " ++ scroll_dir ++ "/")
+    Authority.must(IO.puts("march_doc: generated " ++ String.from_int(List.length(scroll_notebooks)) ++
+      " scroll notebooks in " ++ scroll_dir ++ "/"))
   else () end
 
-  IO.puts("march_doc: generated " ++ String.from_int(List.length(modules)) ++
-    " module pages in " ++ output_dir ++ "/")
-  IO.puts("  open " ++ output_dir ++ "/index.html")
+  Authority.must(IO.puts("march_doc: generated " ++ String.from_int(List.length(modules)) ++
+    " module pages in " ++ output_dir ++ "/"))
+  Authority.must(IO.puts("  open " ++ output_dir ++ "/index.html"))
 end
 
 end

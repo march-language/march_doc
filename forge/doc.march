@@ -20,7 +20,7 @@ needs IO.Process
 
 -- Parse FORGE_TASK_ARGS (newline-separated) into a list of strings.
 pfn parse_task_args() do
-  let s = Env.get("FORGE_TASK_ARGS", "")
+  let s = Authority.must(Env.get("FORGE_TASK_ARGS", ""))
   List.filter(String.split(s, "\n"), fn a -> !String.is_empty(a))
 end
 
@@ -29,8 +29,8 @@ pfn flag_value(args, flag) do
   fn go(ls) do
     match ls do
       Nil -> None
-      Cons(a, Cons(v, _)) ->
-        if a == flag do Some(v) else go(Cons(v, [])) end
+      Cons(a, Cons(v, rest)) ->
+        if a == flag do Some(v) else go(Cons(v, rest)) end
       Cons(_, rest) -> go(rest)
     end
   end
@@ -47,7 +47,7 @@ end
 pfn find_project_root() do
   fn go(dir) do
     let candidate = dir ++ "/forge.toml"
-    if File.exists(candidate) do Some(dir)
+    if Authority.must(File.exists(candidate)) do Some(dir)
     else
       let parent = String.join(
         List.reverse(List.tail(List.reverse(String.split(dir, "/")))),
@@ -57,13 +57,13 @@ pfn find_project_root() do
       else go("/" ++ parent) end
     end
   end
-  go(System.cwd())
+  go(Authority.must(System.cwd()))
 end
 
 -- Extract package name from forge.toml by finding `name = "..."`.
 pfn read_package_name(root) do
   let toml_path = root ++ "/forge.toml"
-  match File.read(toml_path) do
+  match Authority.must(File.read(toml_path)) do
     Err(_) -> "unknown"
     Ok(content) ->
       let lines = String.split(content, "\n")
@@ -92,10 +92,7 @@ end
 
 -- ── Main ─────────────────────────────────────────────────────────────────────
 
--- The capability parameters are the program's grant (march >= 2026-08 strict
--- grant rule): the doc generator reads sources, writes HTML, logs, and exits.
-fn main(_cap_console : Cap(IO.Console), _cap_fileread : Cap(IO.FileRead),
-        _cap_filewrite : Cap(IO.FileWrite), _cap_process : Cap(IO.Process)) do
+fn main() needs IO.Console, IO.FileRead, IO.FileWrite, IO.Process do
   let args = parse_task_args()
   let stdlib_only = has_flag(args, "--stdlib")
   -- --try-it turns on "Try it" buttons; the REPL assets are served under the
@@ -111,18 +108,18 @@ fn main(_cap_console : Cap(IO.Console), _cap_fileread : Cap(IO.FileRead),
       Some(d) -> d
       None -> "docs/stdlib"
     end
-    let stdlib_dir = Env.get("MARCH_STDLIB", "")
+    let stdlib_dir = Authority.must(Env.get("MARCH_STDLIB", ""))
     if String.is_empty(stdlib_dir) do
-      IO.warn("march_doc: MARCH_STDLIB not set; cannot generate stdlib docs")
-      System.exit(1)
+      Authority.must(IO.warn("march_doc: MARCH_STDLIB not set; cannot generate stdlib docs"))
+      Authority.must(System.exit(1))
     else
       MarchDoc.generate_try([stdlib_dir], output_dir, false, None, site_base)
     end
   else
     match find_project_root() do
       None ->
-        IO.warn("march_doc: no forge.toml found (run from a March project)")
-        System.exit(1)
+        Authority.must(IO.warn("march_doc: no forge.toml found (run from a March project)"))
+        Authority.must(System.exit(1))
       Some(root) ->
         let name = read_package_name(root)
         let output_dir = match flag_value(args, "-o") do
@@ -130,11 +127,11 @@ fn main(_cap_console : Cap(IO.Console), _cap_fileread : Cap(IO.FileRead),
           None -> "docs/" ++ name
         end
         let lib = root ++ "/lib"
-        if Dir.exists(lib) do
+        if Authority.must(Dir.exists(lib)) do
           MarchDoc.generate_try([lib], output_dir, false, None, site_base)
         else
-          IO.warn("march_doc: no lib/ directory found")
-          System.exit(1)
+          Authority.must(IO.warn("march_doc: no lib/ directory found"))
+          Authority.must(System.exit(1))
         end
     end
   end

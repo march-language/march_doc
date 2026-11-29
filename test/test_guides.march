@@ -1,6 +1,8 @@
 -- Tests for the Guides module.
 
 mod TestGuides do
+  needs IO.FileRead
+  needs IO.FileWrite
 
 describe "Guides" do
 
@@ -88,17 +90,17 @@ describe "Guides" do
     end
 
     test "empty directory returns empty list" do
-      match Dir.mkdir_p("/tmp/march_doc_guides_empty_dir") do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(Dir.mkdir_p("/tmp/march_doc_guides_empty_dir")) do Ok(_) -> () | Err(_) -> () end
       let r = Guides.discover("/tmp/march_doc_guides_empty_dir")
       assert (List.is_empty(r))
     end
 
     test "finds only .md files, ignores others" do
       let dir = "/tmp/march_doc_guides_filter"
-      match Dir.mkdir_p(dir) do Ok(_) -> () | Err(_) -> () end
-      match File.write(dir ++ "/intro.md", "# Intro") do Ok(_) -> () | Err(_) -> () end
-      match File.write(dir ++ "/notes.txt", "not md") do Ok(_) -> () | Err(_) -> () end
-      match File.write(dir ++ "/guide.md", "# Guide") do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(Dir.mkdir_p(dir)) do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(File.write(dir ++ "/intro.md", "# Intro")) do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(File.write(dir ++ "/notes.txt", "not md")) do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(File.write(dir ++ "/guide.md", "# Guide")) do Ok(_) -> () | Err(_) -> () end
       let r = Guides.discover(dir)
       assert (List.length(r) == 2)
       let md_count = List.length(List.filter(r, fn f -> String.ends_with(f, ".md")))
@@ -107,8 +109,8 @@ describe "Guides" do
 
     test "returns filenames (not full paths)" do
       let dir = "/tmp/march_doc_guides_names"
-      match Dir.mkdir_p(dir) do Ok(_) -> () | Err(_) -> () end
-      match File.write(dir ++ "/intro.md", "# Intro") do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(Dir.mkdir_p(dir)) do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(File.write(dir ++ "/intro.md", "# Intro")) do Ok(_) -> () | Err(_) -> () end
       let r = Guides.discover(dir)
       let first = match List.head_opt(r) do None -> "" | Some(f) -> f end
       assert (first == "intro.md")
@@ -116,10 +118,10 @@ describe "Guides" do
 
     test "results are sorted alphabetically" do
       let dir = "/tmp/march_doc_guides_sorted"
-      match Dir.mkdir_p(dir) do Ok(_) -> () | Err(_) -> () end
-      match File.write(dir ++ "/z.md", "") do Ok(_) -> () | Err(_) -> () end
-      match File.write(dir ++ "/a.md", "") do Ok(_) -> () | Err(_) -> () end
-      match File.write(dir ++ "/m.md", "") do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(Dir.mkdir_p(dir)) do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(File.write(dir ++ "/z.md", "")) do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(File.write(dir ++ "/a.md", "")) do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(File.write(dir ++ "/m.md", "")) do Ok(_) -> () | Err(_) -> () end
       let r = Guides.discover(dir)
       assert (List.length(r) == 3)
       let first = match List.head_opt(r) do None -> "z" | Some(f) -> f end
@@ -132,24 +134,24 @@ describe "Guides" do
 
     test "returns correct output filename" do
       let dir = "/tmp/march_doc_guide_render_name"
-      match Dir.mkdir_p(dir) do Ok(_) -> () | Err(_) -> () end
-      match File.write(dir ++ "/intro.md", "# Intro\n\nHello.") do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(Dir.mkdir_p(dir)) do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(File.write(dir ++ "/intro.md", "# Intro\n\nHello.")) do Ok(_) -> () | Err(_) -> () end
       let (filename, _) = Guides.render_guide(dir, "intro.md", "")
       assert (filename == "intro.html")
     end
 
     test "rendered HTML contains guide content" do
       let dir = "/tmp/march_doc_guide_render_content"
-      match Dir.mkdir_p(dir) do Ok(_) -> () | Err(_) -> () end
-      match File.write(dir ++ "/intro.md", "# Intro\n\nHello world.") do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(Dir.mkdir_p(dir)) do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(File.write(dir ++ "/intro.md", "# Intro\n\nHello world.")) do Ok(_) -> () | Err(_) -> () end
       let (_, html) = Guides.render_guide(dir, "intro.md", "")
       assert (String.contains(html, "Hello world"))
     end
 
     test "rendered HTML contains page structure" do
       let dir = "/tmp/march_doc_guide_render_struct"
-      match Dir.mkdir_p(dir) do Ok(_) -> () | Err(_) -> () end
-      match File.write(dir ++ "/guide.md", "# Guide\n\nContent.") do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(Dir.mkdir_p(dir)) do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(File.write(dir ++ "/guide.md", "# Guide\n\nContent.")) do Ok(_) -> () | Err(_) -> () end
       let (_, html) = Guides.render_guide(dir, "guide.md", "")
       assert (String.contains(html, "<!DOCTYPE html>"))
       assert (String.contains(html, "<style>"))
@@ -162,16 +164,16 @@ describe "Guides" do
 
     test "rendered HTML includes display name in title" do
       let dir = "/tmp/march_doc_guide_render_title"
-      match Dir.mkdir_p(dir) do Ok(_) -> () | Err(_) -> () end
-      match File.write(dir ++ "/getting-started.md", "# Getting Started\n\nWelcome.") do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(Dir.mkdir_p(dir)) do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(File.write(dir ++ "/getting-started.md", "# Getting Started\n\nWelcome.")) do Ok(_) -> () | Err(_) -> () end
       let (_, html) = Guides.render_guide(dir, "getting-started.md", "")
       assert (String.contains(html, "Getting started"))
     end
 
     test "sidebar is included in rendered HTML" do
       let dir = "/tmp/march_doc_guide_render_sidebar"
-      match Dir.mkdir_p(dir) do Ok(_) -> () | Err(_) -> () end
-      match File.write(dir ++ "/intro.md", "# Intro\n\nText.") do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(Dir.mkdir_p(dir)) do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(File.write(dir ++ "/intro.md", "# Intro\n\nText.")) do Ok(_) -> () | Err(_) -> () end
       let sidebar = "<nav>MySidebar</nav>"
       let (_, html) = Guides.render_guide(dir, "intro.md", sidebar)
       assert (String.contains(html, "MySidebar"))

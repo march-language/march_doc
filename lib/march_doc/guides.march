@@ -98,8 +98,8 @@ end
 
 -- Discover .md files in a guides/ directory.
 fn discover(guides_dir : String) : List(String) do
-  if Dir.exists(guides_dir) do
-    let entries = match Dir.list(guides_dir) do
+  if Authority.must(Dir.exists(guides_dir)) do
+    let entries = match Authority.must(Dir.list(guides_dir)) do
       Err(_) -> Nil
       Ok(list) -> list
     end
@@ -139,7 +139,7 @@ fn render_guide(guides_dir : String, filename : String, sidebar : String) : (Str
   let path = guides_dir ++ "/" ++ filename
   let name = display_name(filename)
   let out_name = Markdown.drop_suffix(filename, ".md") ++ ".html"
-  let content = match File.read(path) do
+  let content = match Authority.must(File.read(path)) do
     Err(_) -> "<p>Could not read guide.</p>"
     Ok(md) ->
       "<nav class=\"breadcrumb\"><a href=\"../index.html\">March Docs</a><span class=\"sep\">&rsaquo;</span><a href=\"../index.html\">Guides</a><span class=\"sep\">&rsaquo;</span><span>" ++ Markdown.html_escape(name) ++ "</span></nav>" ++

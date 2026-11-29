@@ -1,6 +1,8 @@
 -- Integration tests: full MarchDoc.generate pipeline.
 
 mod TestIntegration do
+  needs IO.Console
+  needs IO.Process
   needs IO.FileRead
   needs IO.FileWrite
 
@@ -8,11 +10,11 @@ mod TestIntegration do
 fn setup_and_generate(name, files, include_private) do
   let src_dir = "/tmp/march_doc_integ_" ++ name ++ "_src"
   let out_dir = "/tmp/march_doc_integ_" ++ name ++ "_out"
-  match Dir.mkdir_p(src_dir) do Err(_) -> () | Ok(_) -> () end
+  match Authority.must(Dir.mkdir_p(src_dir)) do Err(_) -> () | Ok(_) -> () end
   List.each(files, fn pair ->
     match pair do
       (fname, content) ->
-        match File.write(src_dir ++ "/" ++ fname, content) do Ok(_) -> () | Err(_) -> () end
+        match Authority.must(File.write(src_dir ++ "/" ++ fname, content)) do Ok(_) -> () | Err(_) -> () end
     end
   )
   MarchDoc.generate(Cons(src_dir, Nil), out_dir, include_private, None)
@@ -20,7 +22,7 @@ fn setup_and_generate(name, files, include_private) do
 end
 
 fn read_file(path) do
-  match File.read(path) do
+  match Authority.must(File.read(path)) do
     Ok(content) -> content
     Err(_) -> ""
   end
@@ -155,10 +157,10 @@ describe "Integration" do
       let src1 = "/tmp/march_doc_integ_msrc1_v2"
       let src2 = "/tmp/march_doc_integ_msrc2_v2"
       let out = "/tmp/march_doc_integ_mout_v2"
-      match Dir.mkdir_p(src1) do Err(_) -> () | Ok(_) -> () end
-      match Dir.mkdir_p(src2) do Err(_) -> () | Ok(_) -> () end
-      match File.write(src1 ++ "/a.march", "mod ModA do\nfn a() do 1 end\nend") do Ok(_) -> () | Err(_) -> () end
-      match File.write(src2 ++ "/b.march", "mod ModB do\nfn b() do 2 end\nend") do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(Dir.mkdir_p(src1)) do Err(_) -> () | Ok(_) -> () end
+      match Authority.must(Dir.mkdir_p(src2)) do Err(_) -> () | Ok(_) -> () end
+      match Authority.must(File.write(src1 ++ "/a.march", "mod ModA do\nfn a() do 1 end\nend")) do Ok(_) -> () | Err(_) -> () end
+      match Authority.must(File.write(src2 ++ "/b.march", "mod ModB do\nfn b() do 2 end\nend")) do Ok(_) -> () | Err(_) -> () end
       MarchDoc.generate(Cons(src1, Cons(src2, Nil)), out, false, None)
       let idx = read_file(out ++ "/index.html")
       assert (String.contains(idx, "ModA"))
