@@ -547,7 +547,7 @@ fn parse_laws(lines : List(String)) : List(Law) do parse_laws_go(lines, false, 1
 
 -- The lemmas of a file (Nil if it cannot be read).
 fn file_laws(path : String) : List(Law) do
-  match File.read(path) do
+  match Authority.must(File.read(path)) do
   Err(_) -> Nil
   Ok(src) -> parse_laws(String.split(src, "\n"))
   end
@@ -644,7 +644,7 @@ fn laws_about(laws : List(Law), name : String) : List(Law) do laws_about_go(laws
 
 -- Parse a .march file into a ModuleInfo (or None if unparseable).
 fn parse_file(path : String, include_private : Bool) : Option(ModuleInfo) do
-  match File.read(path) do
+  match Authority.must(File.read(path)) do
   Err(_) -> None
   Ok(src) ->
     do

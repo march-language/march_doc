@@ -4,12 +4,12 @@ mod Discovery do
     needs IO.FileRead
 
 fn walk_march_files(dir : String) : List(String) do
-  match Dir.list(dir) do
+  match Authority.must(Dir.list(dir)) do
   Err(_) -> Nil
   Ok(names) ->
     List.flat_map(names, fn name ->
       let path = dir ++ "/" ++ name
-      if Dir.exists(path) do walk_march_files(path)
+      if Authority.must(Dir.exists(path)) do walk_march_files(path)
       else
         if String.ends_with(name, ".march") do Cons(path, Nil)
         else Nil end
