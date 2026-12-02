@@ -88,7 +88,7 @@ end
 
 -- Generate a .scroll.md file for a module.
 fn render_module(info : ModuleInfo) : Option((String, String)) do
-  let comment_opt = Parser.module_comment(info)
+  let comment_opt = MarchDoc.Parser.module_comment(info)
   match info do
   ModuleInfo(mod_name, _, fns, types, _, _) ->
     -- Collect type sections (with examples) first, then fn sections

@@ -21,9 +21,9 @@ pfn gen_module_pages(modules, all_modules, output_dir, sidebar_head, registry, s
   match modules do
   Nil -> ()
   Cons(info, rest) ->
-    let name = Parser.info_name(info)
+    let name = MarchDoc.Parser.info_name(info)
     let sidebar = sidebar_head ++ DocHtml.sidebar_nav_for(all_modules, name)
-    let laws = law_statuses(Parser.file_laws(Parser.info_path(info)), Parser.info_path(info))
+    let laws = law_statuses(MarchDoc.Parser.file_laws(MarchDoc.Parser.info_path(info)), MarchDoc.Parser.info_path(info))
     let html = DocHtml.render_module_laws(info, sidebar, registry, source_url, site_base, laws)
     match Authority.must(File.write(output_dir ++ "/" ++ name ++ ".html", html)) do
       Err(_) -> Authority.must(IO.warn("march_doc: failed to write " ++ name ++ ".html"))
@@ -43,7 +43,7 @@ pfn law_statuses(laws : List(Law), path : String) : List(Law) do
     -- direct Process.run of `march` returned both streams empty here.
     let quoted = "'" ++ String.replace_all(path, "'", "'\\''") ++ "'"
     match Authority.must(Process.run("sh", ["-c", "march --check --reflect-deps " ++ quoted ++ " 2>&1"])) do
-      Ok(r) -> Parser.with_status(laws, Process.stdout(r))
+      Ok(r) -> MarchDoc.Parser.with_status(laws, Process.stdout(r))
       Err(_) -> laws
     end
   end
@@ -94,10 +94,10 @@ fn generate_try(src_dirs : List(String), output_dir : String, include_private : 
     fn (a, b) -> a < b
   )
   Authority.must(IO.warn("march_doc: parsing " ++ String.from_int(List.length(all_files)) ++ " source files..."))
-  let raw_modules = List.filter_map(all_files, fn path -> Parser.parse_file(path, include_private))
+  let raw_modules = List.filter_map(all_files, fn path -> MarchDoc.Parser.parse_file(path, include_private))
   let project_root = project_root_of(src_dirs)
   let modules = List.map(
-    List.sort_by(raw_modules, fn (a, b) -> Parser.info_name(a) < Parser.info_name(b)),
+    List.sort_by(raw_modules, fn (a, b) -> MarchDoc.Parser.info_name(a) < MarchDoc.Parser.info_name(b)),
     fn m -> relativize_module(project_root, m)
   )
   Authority.must(IO.warn("march_doc: generating " ++ String.from_int(List.length(modules)) ++ " module pages..."))
