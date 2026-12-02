@@ -1,6 +1,6 @@
--- Parser — extract doc entries from March source files.
+-- MarchDoc.Parser — extract doc entries from March source files.
 
-mod Parser do
+mod MarchDoc.Parser do
     needs IO.FileRead
 
 -- ── Types ────────────────────────────────────────────────────────────────────

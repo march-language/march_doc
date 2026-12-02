@@ -393,7 +393,7 @@ fn sidebar_group_full(info : ModuleInfo) : String do
           "<span class=\"sb-kind\" style=\"color:var(--if)\">I</span>" ++ Markdown.html_escape(name) ++ "</a>"
         end
       )
-      let pub_fns = sort_fns(List.filter(fns, Parser.is_pub))
+      let pub_fns = sort_fns(List.filter(fns, MarchDoc.Parser.is_pub))
       let fn_items = List.map(pub_fns, fn e ->
         match e do
         FnEntry(name, _, _, _, _) ->
@@ -428,7 +428,7 @@ pfn sidebar_go(mods : List(ModuleInfo), current : String, acc : List(String)) : 
   match mods do
   Nil -> List.reverse(acc)
   Cons(info, rest) ->
-    let line = if Parser.info_name(info) == current do sidebar_group_full(info)
+    let line = if MarchDoc.Parser.info_name(info) == current do sidebar_group_full(info)
       else sidebar_group_slim(info) end
     sidebar_go(rest, current, Cons(line, acc))
   end
@@ -477,11 +477,11 @@ pfn law_items_go(laws : List(Law), acc : List(String)) : List(String) do
   match laws do
   Nil -> List.reverse(acc)
   Cons(l, rest) ->
-    let st = Parser.law_status(l)
+    let st = MarchDoc.Parser.law_status(l)
     let badge = if String.is_empty(st) do ""
       else " <span class=\"law-st" ++ (if String.starts_with(st, "proved") do " law-ok" else "" end) ++ "\">" ++ Markdown.html_escape(st) ++ "</span>" end
-    let item = "<li><code>" ++ Markdown.html_escape(Parser.law_theorem(l)) ++ "</code>" ++
-      " <span class=\"law-by\">(lemma <code>" ++ Markdown.html_escape(Parser.law_name(l)) ++ "</code>)</span>" ++ badge ++ "</li>"
+    let item = "<li><code>" ++ Markdown.html_escape(MarchDoc.Parser.law_theorem(l)) ++ "</code>" ++
+      " <span class=\"law-by\">(lemma <code>" ++ Markdown.html_escape(MarchDoc.Parser.law_name(l)) ++ "</code>)</span>" ++ badge ++ "</li>"
     law_items_go(rest, Cons(item, acc))
   end
 end
@@ -514,7 +514,7 @@ fn render_fn_laws(entry, registry, mod_name, src_pattern, file_path, mode, laws)
       None -> ""
       Some(d) -> Markdown.md_to_html_mode(d, mode)
     end
-    let laws_sec = laws_html(Parser.laws_about(laws, name))
+    let laws_sec = laws_html(MarchDoc.Parser.laws_about(laws, name))
     let body = "<div class=\"ib\">" ++ doc_html ++ laws_sec ++ "</div>"
     "<div class=\"item\" id=\"" ++ anchor_id ++ "\">" ++ hdr ++ body ++ "</div>"
   end
@@ -616,13 +616,13 @@ fn render_module_try(info : ModuleInfo, sidebar : String, registry : List(TypeRe
   render_module_laws(info, sidebar, registry, src_pattern, site_base, Nil)
 end
 
--- render_module_try with the module's lemmas (Parser.file_laws): each
+-- render_module_try with the module's lemmas (MarchDoc.Parser.file_laws): each
 -- function's entry lists the laws about it.
 fn render_module_laws(info : ModuleInfo, sidebar : String, registry : List(TypeRef), src_pattern : Option(String), site_base : Option(String), laws : List(Law)) : String do
-  let display_comment = Parser.module_comment(info)
+  let display_comment = MarchDoc.Parser.module_comment(info)
   let mode = match site_base do
     None -> 0
-    Some(_) -> if Parser.try_default(info) do 2 else 1 end
+    Some(_) -> if MarchDoc.Parser.try_default(info) do 2 else 1 end
   end
   match info do
   ModuleInfo(mod_name, _, fns, types, ifaces, file_path) ->
@@ -634,8 +634,8 @@ fn render_module_laws(info : ModuleInfo, sidebar : String, registry : List(TypeR
     -- (Conditional uses inside if-else branches confuse Perceus RC equalization.)
     let type_items = render_type_entries_go(types, registry, mod_name, src_pattern, file_path, mode, Nil)
     let iface_items = render_iface_entries_go(ifaces, registry, mod_name, src_pattern, file_path, mode, Nil)
-    let pub_fns = sort_fns(List.filter(fns, Parser.is_pub))
-    let prv_fns = sort_fns(List.filter(fns, Parser.is_prv))
+    let pub_fns = sort_fns(List.filter(fns, MarchDoc.Parser.is_pub))
+    let prv_fns = sort_fns(List.filter(fns, MarchDoc.Parser.is_prv))
     let fn_items = render_fn_entries_go(pub_fns, registry, mod_name, src_pattern, file_path, mode, laws, Nil)
     let prv_items = render_fn_entries_go(prv_fns, registry, mod_name, src_pattern, file_path, mode, laws, Nil)
     let types_html = if List.is_empty(type_items) do ""
@@ -661,7 +661,7 @@ end
 fn index_card(info) do
   match info do
   ModuleInfo(name, _, fns, types, _, _) ->
-    let blurb = match Parser.module_comment(info) do
+    let blurb = match MarchDoc.Parser.module_comment(info) do
       None -> ""
       Some(c) ->
         let first = match List.head_opt(String.split(c, "\n")) do
@@ -670,7 +670,7 @@ fn index_card(info) do
         end
         if String.is_empty(first) do "" else "<p>" ++ Markdown.html_escape(first) ++ "</p>" end
     end
-    let fn_count = List.length(List.filter(fns, Parser.is_pub))
+    let fn_count = List.length(List.filter(fns, MarchDoc.Parser.is_pub))
     let ty_count = List.length(types)
     let stats = "<div class=\"st\"><span>" ++ String.from_int(fn_count) ++
       " functions</span><span>" ++ String.from_int(ty_count) ++ " types</span></div>"
