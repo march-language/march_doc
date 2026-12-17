@@ -180,6 +180,18 @@ fn extract_single_doc(line) do
   end
 end
 
+-- A doc written on one line with triple quotes, `doc """text"""`: its
+-- opening line also closes it, so it is not the start of a block.
+pfn is_one_line_triple_doc(t : String) : Bool do
+  String.byte_size(t) >= 10 && String.starts_with(t, "doc \"\"\"") && String.ends_with(t, "\"\"\"")
+end
+
+-- The text of a one-line `doc """text"""` (pre-trimmed, already checked by
+-- is_one_line_triple_doc).
+pfn extract_one_line_triple_doc(t : String) : String do
+  String.trim(String.slice(t, 7, String.byte_size(t) - 10))
+end
+
 -- Smallest leading-whitespace width over the non-blank lines (-1 when every
 -- line is blank).
 pfn min_indent(ls : List(String), best : Int) : Int do
@@ -318,7 +330,7 @@ fn module_indent(lines) do
         if in_doc do
           if String.contains(t, "\"\"\"") do go(rest, false, best) else go(rest, true, best) end
         else
-          if String.starts_with(t, "doc \"\"\"") do go(rest, true, best)
+          if String.starts_with(t, "doc \"\"\"") && !is_one_line_triple_doc(t) do go(rest, true, best)
           else
             if is_decl_kw(t) do
               let w = indent_width(line)
@@ -342,7 +354,7 @@ fn process_line(line, pending, fns, types, ifaces, include_private, line_num, mo
     if String.starts_with(t, "--") || String.starts_with(t, "@[") do (pending, fns, types, ifaces, Nil)
     else
       if String.starts_with(t, "doc \"") do
-        let doc_text = extract_single_doc(t)
+        let doc_text = if is_one_line_triple_doc(t) do extract_one_line_triple_doc(t) else extract_single_doc(t) end
         (Some(doc_text), fns, types, ifaces, Nil)
       else
         if String.starts_with(t, "fn ") && indent_width(line) == mod_indent do
@@ -419,7 +431,9 @@ pfn parse_entries_go(include_private : Bool, mod_indent : Int, ls : List(String)
     (List.reverse(fns), List.reverse(types), List.reverse(ifaces))
   Cons(line, rest) ->
     let t = String.trim(line)
-    if String.starts_with(t, "doc \"\"\"") do
+    if is_one_line_triple_doc(t) do
+      parse_entries_go(include_private, mod_indent, rest, Some(extract_one_line_triple_doc(t)), Nil, fns, types, ifaces, line_num + 1)
+    else if String.starts_with(t, "doc \"\"\"") do
       let (doc_text, rest2) = collect_triple_doc(rest)
       let skip = List.length(rest) - List.length(rest2) + 1
       parse_entries_go(include_private, mod_indent, rest2, Some(doc_text), Nil, fns, types, ifaces, line_num + skip)
@@ -438,7 +452,7 @@ pfn parse_entries_go(include_private : Bool, mod_indent : Int, ls : List(String)
       let (pending2, fns2, types2, ifaces2, _) =
         process_line(line, pend, fns, types, ifaces, include_private, line_num, mod_indent)
       parse_entries_go(include_private, mod_indent, rest, pending2, cmt2, fns2, types2, ifaces2, line_num + 1)
-    end
+    end end
   end
 end
 
