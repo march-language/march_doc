@@ -748,6 +748,42 @@ describe "Parser" do
       end
     end
 
+    test "one-line triple-quoted docs each document their own fn" do
+      -- `doc """text"""` opens and closes on one line. It used to start a block
+      -- that ran to the next `"""` line, swallowing the fn in between.
+      let src = "mod G do\n  doc \"\"\"Count the elements.\"\"\"\n  fn count(x) do x end\n\n  doc \"\"\"Compare two counts.\"\"\"\n  fn same(a, b) do a == b end\nend"
+      match parse_src("oneline", src, false) do
+        None -> assert false
+        Some(info) -> match info do ModuleInfo(_, _, fns, _, _, _) ->
+          match fns do
+            Cons(FnEntry(n1, _, d1, _, _), Cons(FnEntry(n2, _, d2, _, _), Nil)) ->
+              assert (n1 == "count")
+              assert (n2 == "same")
+              assert (d1 == Some("Count the elements."))
+              assert (d2 == Some("Compare two counts."))
+            _ -> assert false
+          end
+        end
+      end
+    end
+
+    test "one-line triple doc followed by a multi-line one" do
+      let src = "mod G do\n  doc \"\"\"Short.\"\"\"\n  fn a() do 1 end\n\n  doc \"\"\"\n  Long one.\n  \"\"\"\n  fn b() do 2 end\nend"
+      match parse_src("oneline2", src, false) do
+        None -> assert false
+        Some(info) -> match info do ModuleInfo(_, _, fns, _, _, _) ->
+          match fns do
+            Cons(FnEntry(n1, _, d1, _, _), Cons(FnEntry(n2, _, d2, _, _), Nil)) ->
+              assert (n1 == "a")
+              assert (n2 == "b")
+              assert (d1 == Some("Short."))
+              assert (d2 == Some("Long one."))
+            _ -> assert false
+          end
+        end
+      end
+    end
+
     test "comment block directly above a type documents it" do
       let src = "mod TC do\n  -- ---- Types ----\n\n  -- Why it failed:\n  --   Boom: it blew up.\n  type Err = Boom\n\n  -- detached\n\n  type Plain = P\nend"
       match parse_src("tycmt", src, false) do
