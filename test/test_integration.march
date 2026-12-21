@@ -54,6 +54,28 @@ describe "Integration" do
       assert (String.contains(mh, "mul"))
     end
 
+    test "published docs read laws from the unpacked source tree" do
+      let root = "/tmp/march_doc_integ_package_laws"
+      let lib = root ++ "/lib"
+      let out = root ++ "/out"
+      let _ = Authority.must(Dir.mkdir_p(lib))
+      let _ = Authority.must(File.write(lib ++ "/package_laws.march", """
+mod PackageLaws do
+  fn scale(n : Int) : Int do n * 2 end
+
+  @[lemma]
+  fn scale_zero() : {Unit | scale(0) == 0} do () end
+end
+"""))
+      MarchDoc.generate([lib], out, false, Some("https://example.com/source/{path}#L{line}"))
+      let html = read_file(out ++ "/PackageLaws.html")
+      assert (String.contains(html, "<h4>Laws</h4>"))
+      assert (String.contains(html, "scale(0) == 0"))
+      assert (String.contains(html, "(lemma <code>scale_zero</code>)"))
+      assert (String.contains(html, "https://example.com/source/lib/package_laws.march#L"))
+      assert (!String.contains(html, root))
+    end
+
     test "generates docs with private functions" do
       let out = setup_and_generate("priv", Cons(
         ("priv_mod.march", "mod PrivMod do\n\nfn public_fn() do 1 end\n\npfn private_fn() do 2 end\n\nend"), Nil), true)
